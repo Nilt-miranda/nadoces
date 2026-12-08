@@ -62,3 +62,23 @@ pessoa lê o cardápio, mas só a conta da Natália consegue salvar. Enquanto
 9. A Natália abre o painel, entra com o e-mail e a senha, revisa o cardápio e clica em
    **Salvar alterações**. A partir daí o site usa o que estiver salvo no painel.
 
+
+### Testar antes de usar o Firebase de verdade
+
+A pasta `testes/` roda o banco e o login **no próprio computador** (emulador do Firebase),
+sem tocar no projeto real. Precisa de Node.js e Java instalados. Na primeira vez:
+
+```bash
+cd testes && npm install
+```
+
+- **`npm test`**: testa as regras de segurança (`firestore.rules`): visitante lê o
+  cardápio mas não altera nem apaga, outra conta não altera, a Natália salva, e ninguém
+  mexe fora do cardápio.
+- **`npm run emulador`**: liga o emulador com duas contas de teste (e-mail e senha no
+  começo de `testes/semear.mjs`). Com o site servido em outro terminal
+  (`python -m http.server 8765` na pasta do site), abra:
+  - painel em modo teste: http://localhost:8765/45ggmybgvmjq/?emulador
+  - site em modo teste: http://localhost:8765/?emulador
+  - o banco por dentro: http://127.0.0.1:4000/firestore
+- **`npm run parar`**: fecha o emulador se ele ficar aberto (acontece no Windows).

@@ -6,7 +6,16 @@ export const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 export const CAMINHO_CARDAPIO = ['site', 'cardapio'];
 export const CAMPOS_CONFIG = ['diasAntecedencia', 'gramasPorPessoa', 'docinhosPasso'];
 
-export const firebaseConfigurado = () => typeof FIREBASE_CONFIG !== 'undefined' && FIREBASE_CONFIG != null;
+// Teste local: em localhost, abrir a página com ?emulador usa os emuladores do Firebase
+// (pasta testes/, "npm run emulador") em vez do projeto real.
+export const usandoEmulador = ['localhost', '127.0.0.1'].includes(location.hostname)
+  && new URLSearchParams(location.search).has('emulador');
+export const EMULADOR = { firestore: ['127.0.0.1', 8085], auth: 'http://127.0.0.1:9099' };
+
+export const firebaseConfigurado = () => usandoEmulador || (typeof FIREBASE_CONFIG !== 'undefined' && FIREBASE_CONFIG != null);
+export const configFirebase = () => (usandoEmulador
+  ? { apiKey: 'demo', projectId: 'demo-nadoces', authDomain: 'demo-nadoces.firebaseapp.com' }
+  : FIREBASE_CONFIG);
 
 // cardápio no formato salvo no Firestore, montado a partir de dados.js
 export function cardapioLocal() {
@@ -24,11 +33,12 @@ const comTempoLimite = (promessa, ms) =>
 export async function aplicarCardapioRemoto() {
   if (!firebaseConfigurado()) return false;
   try {
-    const [{ initializeApp }, { getFirestore, doc, getDoc }] = await Promise.all([
+    const [{ initializeApp }, { getFirestore, connectFirestoreEmulator, doc, getDoc }] = await Promise.all([
       import(`${SDK}/firebase-app.js`),
       import(`${SDK}/firebase-firestore-lite.js`),
     ]);
-    const db = getFirestore(initializeApp(FIREBASE_CONFIG));
+    const db = getFirestore(initializeApp(configFirebase()));
+    if (usandoEmulador) connectFirestoreEmulator(db, ...EMULADOR.firestore);
     const snap = await comTempoLimite(getDoc(doc(db, ...CAMINHO_CARDAPIO)), 4000);
     if (!snap.exists()) return false;
     const { config = {}, sabores = [], docinhos = [] } = snap.data();

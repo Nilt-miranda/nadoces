@@ -1,4 +1,4 @@
-import { SDK, CAMINHO_CARDAPIO, CAMPOS_CONFIG, firebaseConfigurado, cardapioLocal } from '../cardapio.js';
+import { SDK, CAMINHO_CARDAPIO, CAMPOS_CONFIG, firebaseConfigurado, configFirebase, usandoEmulador, EMULADOR, cardapioLocal } from '../cardapio.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -266,9 +266,15 @@ async function iniciarFirebase() {
     import(`${SDK}/firebase-auth.js`),
     import(`${SDK}/firebase-firestore.js`),
   ]);
-  const app = initializeApp(FIREBASE_CONFIG);
+  const app = initializeApp(configFirebase());
   const autenticacao = auth.getAuth(app);
   const db = fs.getFirestore(app);
+  if (usandoEmulador) {
+    auth.connectAuthEmulator(autenticacao, EMULADOR.auth, { disableWarnings: true });
+    fs.connectFirestoreEmulator(db, ...EMULADOR.firestore);
+    $('#aviso-emulador').hidden = false;
+    $$('a[href="../"]').forEach((a) => (a.href = '../?emulador'));
+  }
   const ref = fs.doc(db, ...CAMINHO_CARDAPIO);
 
   const erroLogin = (texto) => {
