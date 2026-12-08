@@ -166,6 +166,38 @@ em { color: var(--roxo); font-style: italic; }
 }
 .foto-vazia svg { width: 56px; height: 56px; fill: currentColor; opacity: .55; }
 
+/* ---------- pedido pelo site ---------- */
+.calc__duvida { display: block; margin-top: .8rem; text-align: center; font-size: .9rem; font-weight: 700; color: inherit; }
+.pedido {
+  border: 0; border-radius: var(--raio); padding: clamp(1.3rem, 4vw, 2rem);
+  width: min(94vw, 480px); max-height: 92vh; overflow: auto;
+  background: var(--branco); color: var(--texto); box-shadow: var(--sombra);
+}
+.pedido::backdrop { background: rgba(40, 18, 36, .7); }
+.pedido h2 { font-size: 1.6rem; margin: 0 2rem .8rem 0; }
+.pedido__fechar {
+  position: absolute; top: .8rem; right: .8rem; width: 40px; height: 40px; border-radius: 50%;
+  border: 0; background: var(--rosa); color: var(--roxo-profundo); font-size: 1.5rem; line-height: 1; cursor: pointer;
+}
+#form-pedido { display: grid; gap: 1rem; }
+#form-pedido label { display: grid; gap: .35rem; font-weight: 800; font-size: .92rem; }
+#form-pedido input, #form-pedido textarea {
+  width: 100%; min-width: 0; font: inherit; font-weight: 600; padding: .7rem .9rem;
+  border-radius: 12px; border: 1.5px solid var(--rosa-medio); background: var(--creme); color: var(--texto);
+}
+#form-pedido textarea { resize: vertical; }
+#form-pedido input:focus, #form-pedido textarea:focus { outline: none; border-color: var(--roxo); }
+#form-pedido [aria-invalid="true"] { border-color: var(--cereja); background: #fff0f1; }
+.pedido__resumo { background: var(--rosa); border-radius: 14px; padding: .9rem 1.1rem; font-size: .92rem; }
+.pedido__resumo p { margin: .15rem 0; }
+.pedido__armadilha { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.pedido__erro { margin: 0; color: var(--cereja); font-weight: 700; font-size: .92rem; }
+.pedido__erro a { color: inherit; }
+.pedido__nota { margin: 0; font-size: .82rem; color: var(--texto-suave); text-align: center; }
+.pedido__ok { text-align: center; }
+.pedido__ok h2 { margin: .3rem 0 .8rem; }
+.pedido__icone { font-size: 3rem; }
+
 /* ---------- lightbox ---------- */
 .lightbox { border: 0; padding: 0; background: transparent; max-width: min(92vw, 900px); }
 .lightbox::backdrop { background: rgba(40, 18, 36, .85); }

@@ -1,4 +1,4 @@
-import { aplicarCardapioRemoto } from './cardapio.js';
+import { aplicarCardapioRemoto, enviarPedido, numeroPedido, firebaseConfigurado } from './cardapio.js';
 
 // cardápio salvo pelo painel (Firebase); se não der, segue com dados.js
 await aplicarCardapioRemoto();
@@ -163,6 +163,25 @@ const qtdDocinhos = DOCINHOS.map((d, i) => {
 });
 
 const kgFmt = (kg) => `${kg.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`;
+const dataBR = (iso) => new Date(iso + 'T12:00').toLocaleDateString('pt-BR');
+
+let ultimo = null; // último cálculo, usado no pedido
+
+// mensagem pronta pro WhatsApp com o que foi montado na calculadora
+function mensagemWpp(p, { nome, data, observacoes } = {}) {
+  return [
+    'Olá! Vim pelo site da NaDoces e gostaria de um orçamento 🎂',
+    '',
+    ...(nome ? [`• Nome: ${nome}`] : []),
+    `• Tipo: ${p.tipo}`,
+    `• Sabor: ${p.sabor.nome} (${brl(p.sabor.precoKg)}/kg)`,
+    `• Tamanho: ${kgFmt(p.kg)} (aprox. ${p.pessoas} pessoas)`,
+    ...(p.docinhos.length ? ['• Docinhos:', ...p.docinhos.map((d) => `   - ${d.qtd} ${d.nome} (${d.precoCento == null ? 'consultar valor' : brl((d.qtd * d.precoCento) / 100)})`)] : []),
+    `• Data da festa: ${data ? dataBR(data) : 'a combinar'}`,
+    ...(observacoes ? [`• Detalhes: ${observacoes}`] : []),
+    `• Valor estimado no site: ${brl(p.valor)}${p.aConsultar ? ' (fora os docinhos a consultar)' : ''}`,
+  ].join('\n');
+}
 
 function calcular() {
   const modo = form.modo.value;
@@ -206,22 +225,129 @@ function calcular() {
     ? `Essa data é muito próxima: as encomendas precisam de pelo menos ${CONFIG.diasAntecedencia} dias de antecedência.`
     : avisoAgenda;
 
-  const tipoNome = selTipo.options[selTipo.selectedIndex].text;
-  const data = inData.value ? new Date(inData.value + 'T12:00').toLocaleDateString('pt-BR') : 'a combinar';
-  const msg = [
-    'Olá! Vim pelo site da NaDoces e gostaria de um orçamento 🎂',
-    '',
-    `• Tipo: ${tipoNome}`,
-    `• Sabor: ${sabor.nome} (${brl(sabor.precoKg)}/kg)`,
-    `• Tamanho: ${kgFmt(kg)} (aprox. ${pessoas} pessoas)`,
-    ...(docinhos.length ? ['• Docinhos:', ...docinhos.map((d) => `   - ${d.qtd} ${d.nome} (${d.precoCento == null ? 'consultar valor' : brl((d.qtd * d.precoCento) / 100)})`)] : []),
-    `• Data da festa: ${data}`,
-    `• Valor estimado no site: ${brl(valor)}${docinhosConsultar.length ? ' (fora os docinhos a consultar)' : ''}`,
-  ].join('\n');
-  $('#calc-wpp').href = linkWpp(msg);
+  ultimo = {
+    tipo: selTipo.options[selTipo.selectedIndex].text,
+    sabor, kg, pessoas, docinhos, valor,
+    aConsultar: docinhosConsultar.length > 0,
+  };
+  $('#calc-wpp').href = linkWpp(mensagemWpp(ultimo, { data: inData.value }));
 }
 form.addEventListener('input', calcular);
 calcular();
+
+// ---------- pedido pelo site ----------
+// Com o Firebase configurado, o pedido vai direto pro painel da Natália, que aceita ou recusa.
+// Sem Firebase, continua o botão de orçamento no WhatsApp.
+if (firebaseConfigurado()) {
+  $('#calc-pedido').hidden = false;
+  $('#calc-wpp').hidden = true;
+  $('#calc-duvida').hidden = false;
+  $('#calc-aviso').textContent = `Valor aproximado. O preço final depende da decoração e dos detalhes do tema: a ${CONFIG.nomeConfeiteira} confere e te responde pelo WhatsApp.`;
+  $('#passo3-titulo').textContent = 'Envie o pedido';
+  $('#passo3-texto').textContent = `Conta a data e o tema. A ${CONFIG.nomeConfeiteira} confere a agenda e responde no seu WhatsApp.`;
+}
+
+const dlgPedido = $('#pedido');
+const formPedido = $('#form-pedido');
+const botaoEnviar = $('#pedido-enviar');
+
+function erroPedido(texto, linkWhatsapp) {
+  const el = $('#pedido-erro');
+  el.textContent = texto;
+  if (linkWhatsapp) {
+    const a = Object.assign(document.createElement('a'), { href: linkWhatsapp, target: '_blank', rel: 'noopener', textContent: 'mande pelo WhatsApp' });
+    el.append(' Tente de novo ou ', a, '.');
+  }
+  el.hidden = !texto;
+}
+
+// aceita (11) 98765-4321, 11987654321, +55 11 98765-4321…; devolve 5511987654321
+function normalizarWpp(texto) {
+  let d = texto.replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length === 10 || d.length === 11) d = '55' + d;
+  return /^55\d{10,11}$/.test(d) ? d : null;
+}
+const wppFmt = (d) => `(${d.slice(2, 4)}) ${d.slice(4, -4)}-${d.slice(-4)}`;
+
+$('#calc-pedido').addEventListener('click', () => {
+  calcular();
+  const p = ultimo;
+  const linhas = [
+    `<strong>${esc(p.tipo)} · ${esc(p.sabor.nome)}</strong>`,
+    `${kgFmt(p.kg)} · serve aprox. ${p.pessoas} pessoas`,
+    ...p.docinhos.map((d) => `${d.qtd} ${esc(d.nome)}`),
+    `Valor estimado: <strong>${brl(p.valor)}</strong>${p.aConsultar ? ' + docinhos a consultar' : ''}`,
+  ];
+  $('#pedido-resumo').innerHTML = linhas.map((l) => `<p>${l}</p>`).join('');
+  formPedido.dataFesta.min = inData.min;
+  formPedido.dataFesta.value = inData.value;
+  $$('[aria-invalid]', formPedido).forEach((el) => el.removeAttribute('aria-invalid'));
+  erroPedido('');
+  formPedido.hidden = false;
+  $('#pedido-ok').hidden = true;
+  dlgPedido.showModal();
+});
+
+function pedidoEnviado(numero, whatsapp) {
+  $('#pedido-numero').textContent = numero;
+  $('#pedido-wpp').textContent = wppFmt(whatsapp);
+  formPedido.hidden = true;
+  formPedido.observacoes.value = '';
+  $('#pedido-ok').hidden = false;
+  $('#pedido-fechar-ok').focus();
+}
+
+formPedido.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = formPedido;
+  const nome = f.nome.value.trim().replace(/\s+/g, ' ');
+  const whatsapp = normalizarWpp(f.whatsapp.value);
+  const dataFesta = f.dataFesta.value;
+  const observacoes = f.observacoes.value.trim().slice(0, 1000);
+  const problema =
+    nome.length < 2 ? [f.nome, 'Digite seu nome.']
+    : !whatsapp ? [f.whatsapp, 'Confira o WhatsApp: DDD + número, por exemplo (11) 98765-4321.']
+    : !dataFesta ? [f.dataFesta, 'Escolha a data da festa.']
+    : dataFesta < f.dataFesta.min ? [f.dataFesta, `Essa data é muito próxima: as encomendas precisam de pelo menos ${CONFIG.diasAntecedencia} dias de antecedência.`]
+    : null;
+  $$('[aria-invalid]', f).forEach((el) => el.removeAttribute('aria-invalid'));
+  erroPedido('');
+  if (problema) {
+    problema[0].setAttribute('aria-invalid', 'true');
+    problema[0].focus();
+    erroPedido(problema[1]);
+    return;
+  }
+  if (f.site.value) return pedidoEnviado('—', whatsapp); // robô preencheu o campo escondido
+
+  const p = ultimo;
+  botaoEnviar.disabled = true;
+  botaoEnviar.textContent = 'Enviando…';
+  try {
+    const id = await enviarPedido({
+      nome, whatsapp, dataFesta, observacoes,
+      tipo: p.tipo,
+      sabor: p.sabor.nome,
+      precoKg: p.sabor.precoKg,
+      kg: p.kg,
+      pessoas: p.pessoas,
+      docinhos: p.docinhos.map((d) => ({ nome: d.nome, qtd: d.qtd, precoCento: d.precoCento ?? null })),
+      valorEstimado: Math.round(p.valor * 100) / 100,
+      aConsultar: p.aConsultar,
+    });
+    pedidoEnviado(numeroPedido(id), whatsapp);
+  } catch (erro) {
+    console.error('Pedido não enviado', erro);
+    erroPedido('Não deu pra enviar o pedido agora.', linkWpp(mensagemWpp(p, { nome, data: dataFesta, observacoes })));
+  } finally {
+    botaoEnviar.disabled = false;
+    botaoEnviar.textContent = 'Enviar pedido';
+  }
+});
+
+$('.pedido__fechar').addEventListener('click', () => dlgPedido.close());
+$('#pedido-fechar-ok').addEventListener('click', () => dlgPedido.close());
+dlgPedido.addEventListener('click', (e) => e.target === dlgPedido && dlgPedido.close());
 
 // ---------- menu mobile ----------
 const btnMenu = $('.topo__menu');

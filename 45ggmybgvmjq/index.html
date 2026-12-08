@@ -51,8 +51,28 @@
 
     <p class="painel__carregando" id="tela-carregando">Carregando…</p>
 
-    <!-- EDITOR -->
-    <div id="tela-editor" hidden>
+    <div id="tela-painel" class="painel__conteudo" hidden>
+    <nav class="abas" role="tablist" aria-label="Seções do painel">
+      <button type="button" role="tab" id="aba-btn-pedidos" data-aba="pedidos" aria-controls="aba-pedidos">
+        Pedidos <span class="abas__contador" id="contador-novos" hidden></span>
+      </button>
+      <button type="button" role="tab" id="aba-btn-cardapio" data-aba="cardapio" aria-controls="tela-editor">Cardápio</button>
+    </nav>
+
+    <!-- PEDIDOS -->
+    <section id="aba-pedidos" role="tabpanel" aria-labelledby="aba-btn-pedidos" class="pedidos">
+      <div class="filtros-pedidos" role="group" aria-label="Mostrar pedidos">
+        <button type="button" data-filtro="novo">Novos</button>
+        <button type="button" data-filtro="aceito">Aceitos</button>
+        <button type="button" data-filtro="recusado">Recusados</button>
+        <button type="button" data-filtro="todos">Todos</button>
+      </div>
+      <p class="painel__vazio" id="pedidos-vazio" hidden></p>
+      <div id="lista-pedidos" class="lista-pedidos" aria-live="polite"></div>
+    </section>
+
+    <!-- CARDÁPIO -->
+    <div id="tela-editor" role="tabpanel" aria-labelledby="aba-btn-cardapio" class="painel__conteudo" hidden>
       <p class="painel__aviso" id="aviso-novo" hidden>
         O cardápio ainda não foi salvo no painel. Os valores abaixo são os que estão no site hoje:
         revise e clique em <strong>Salvar alterações</strong> pra começar a usar.
@@ -92,7 +112,39 @@
         <button type="button" class="btn btn--primario" id="salvar">Salvar alterações</button>
       </div>
     </div>
+    </div>
   </main>
+
+  <!-- aceitar / recusar pedido -->
+  <dialog class="painel-dialogo" id="dialogo-resposta" aria-labelledby="resposta-titulo">
+    <form id="form-resposta">
+      <h2 id="resposta-titulo"></h2>
+      <p class="painel-dialogo__sub" id="resposta-sub"></p>
+      <label data-so="aceitar">Valor final (R$)
+        <input type="number" id="resposta-valor" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <fieldset data-so="recusar" class="motivos">
+        <legend>Motivo</legend>
+        <label><input type="radio" name="motivo" value="agenda" checked> Agenda cheia nessa data</label>
+        <label><input type="radio" name="motivo" value="prazo"> Prazo muito curto</label>
+        <label><input type="radio" name="motivo" value="outro"> Outro motivo</label>
+      </fieldset>
+      <label>Mensagem pro cliente (dá pra mudar)
+        <textarea id="resposta-msg" rows="9"></textarea>
+      </label>
+      <p class="painel__erro" id="resposta-erro" role="alert" hidden></p>
+      <div class="painel-dialogo__acoes">
+        <button type="button" class="btn btn--contorno btn--sm" id="resposta-cancelar">Cancelar</button>
+        <button type="submit" class="btn btn--primario btn--sm" id="resposta-confirmar"></button>
+      </div>
+    </form>
+    <div class="painel-dialogo__ok" id="resposta-ok" hidden>
+      <h2 id="resposta-ok-titulo"></h2>
+      <p>Agora é só mandar a mensagem pro cliente:</p>
+      <a class="btn btn--wpp btn--bloco" id="resposta-wpp" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      <button type="button" class="painel__link" id="resposta-fechar">Fechar</button>
+    </div>
+  </dialog>
 
   <script src="../dados.js"></script>
   <script src="../firebase-config.js"></script>

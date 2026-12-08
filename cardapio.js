@@ -29,16 +29,28 @@ export function cardapioLocal() {
 const comTempoLimite = (promessa, ms) =>
   Promise.race([promessa, new Promise((_, falhar) => setTimeout(() => falhar(new Error('tempo esgotado')), ms))]);
 
+// Firestore "lite" do site: aberto uma vez e reaproveitado (cardápio e pedidos).
+let firestoreLite = null;
+function abrirFirestoreLite() {
+  firestoreLite ??= Promise.all([
+    import(`${SDK}/firebase-app.js`),
+    import(`${SDK}/firebase-firestore-lite.js`),
+  ]).then(([{ initializeApp }, lite]) => {
+    const db = lite.getFirestore(initializeApp(configFirebase()));
+    if (usandoEmulador) lite.connectFirestoreEmulator(db, ...EMULADOR.firestore);
+    return { db, ...lite };
+  }).catch((erro) => {
+    firestoreLite = null; // deixa tentar de novo depois
+    throw erro;
+  });
+  return firestoreLite;
+}
+
 // Troca o conteúdo de CONFIG, SABORES e DOCINHOS (de dados.js) pelo que está salvo no Firebase.
 export async function aplicarCardapioRemoto() {
   if (!firebaseConfigurado()) return false;
   try {
-    const [{ initializeApp }, { getFirestore, connectFirestoreEmulator, doc, getDoc }] = await Promise.all([
-      import(`${SDK}/firebase-app.js`),
-      import(`${SDK}/firebase-firestore-lite.js`),
-    ]);
-    const db = getFirestore(initializeApp(configFirebase()));
-    if (usandoEmulador) connectFirestoreEmulator(db, ...EMULADOR.firestore);
+    const { db, doc, getDoc } = await abrirFirestoreLite();
     const snap = await comTempoLimite(getDoc(doc(db, ...CAMINHO_CARDAPIO)), 4000);
     if (!snap.exists()) return false;
     const { config = {}, sabores = [], docinhos = [] } = snap.data();
@@ -59,3 +71,17 @@ export async function aplicarCardapioRemoto() {
     return false;
   }
 }
+
+// Pedido feito pelo site: vai pra coleção "pedidos" e aparece no painel da Natália.
+// Os campos precisam bater com pedidoValido() em firestore.rules. Devolve o id do pedido.
+export async function enviarPedido(pedido) {
+  const { db, collection, addDoc, serverTimestamp } = await abrirFirestoreLite();
+  const ref = await comTempoLimite(
+    addDoc(collection(db, 'pedidos'), { ...pedido, status: 'novo', criadoEm: serverTimestamp() }),
+    15000,
+  );
+  return ref.id;
+}
+
+// número curto pra mostrar ao cliente e no painel
+export const numeroPedido = (id) => id.slice(0, 6).toUpperCase();

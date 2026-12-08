@@ -166,8 +166,10 @@
             <p class="calc__valor" id="calc-valor">R$ 0,00</p>
             <p class="calc__detalhe" id="calc-detalhe"></p>
             <p class="calc__extra" id="calc-extra" hidden></p>
+            <button type="button" class="btn btn--branco btn--bloco" id="calc-pedido" hidden>Fazer pedido</button>
             <a href="#" class="btn btn--wpp btn--bloco" id="calc-wpp" target="_blank" rel="noopener">Pedir orçamento no WhatsApp</a>
-            <p class="calc__aviso">Valor aproximado. O preço final depende da decoração e dos detalhes do tema — a gente fecha tudo direitinho pelo WhatsApp.</p>
+            <p class="calc__aviso" id="calc-aviso">Valor aproximado. O preço final depende da decoração e dos detalhes do tema — a gente fecha tudo direitinho pelo WhatsApp.</p>
+            <a href="#" class="calc__duvida js-wpp" id="calc-duvida" hidden>Ficou com dúvida? Chame no WhatsApp</a>
           </div>
         </div>
       </div>
@@ -182,7 +184,7 @@
         <ol class="passos">
           <li><span>1</span><h3>Escolha o estilo</h3><p>Veja a galeria e separe as fotos que você mais gostou.</p></li>
           <li><span>2</span><h3>Monte na calculadora</h3><p>Escolha o tamanho e o sabor e veja uma ideia do valor.</p></li>
-          <li><span>3</span><h3>Chame no WhatsApp</h3><p>Conta a data, o tema e os sabores — e reserve sua data na agenda.</p></li>
+          <li><span>3</span><h3 id="passo3-titulo">Chame no WhatsApp</h3><p id="passo3-texto">Conta a data, o tema e os sabores — e reserve sua data na agenda.</p></li>
         </ol>
         <p class="passos__aviso js-aviso-agenda"></p>
         <div class="centro"><a href="#calculadora" class="btn btn--branco">Ir para a calculadora</a></div>
@@ -211,6 +213,41 @@
   <a href="#" class="wpp-flutuante js-wpp" aria-label="Falar no WhatsApp">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3Z"/></svg>
   </a>
+
+  <!-- pedido pelo site (só aparece com o Firebase configurado) -->
+  <dialog class="pedido" id="pedido" aria-labelledby="pedido-titulo">
+    <button type="button" class="pedido__fechar" aria-label="Fechar">×</button>
+    <form id="form-pedido" novalidate>
+      <h2 id="pedido-titulo">Seu pedido</h2>
+      <div class="pedido__resumo" id="pedido-resumo"></div>
+      <label>Seu nome
+        <input name="nome" required minlength="2" maxlength="80" autocomplete="name">
+      </label>
+      <label>WhatsApp com DDD
+        <input name="whatsapp" type="tel" required inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321">
+      </label>
+      <label>Data da festa
+        <input name="dataFesta" type="date" required>
+      </label>
+      <label>Tema, cores e detalhes <span class="opcional">(opcional)</span>
+        <textarea name="observacoes" rows="3" maxlength="1000" placeholder="Ex.: tema Frozen, tons de azul, escrito “Alice 5 anos”"></textarea>
+      </label>
+      <!-- campo armadilha pra robôs: pessoas não veem -->
+      <label class="pedido__armadilha" aria-hidden="true">Não preencha
+        <input name="site" tabindex="-1" autocomplete="off">
+      </label>
+      <p class="pedido__erro" id="pedido-erro" role="alert" hidden></p>
+      <button type="submit" class="btn btn--primario btn--bloco" id="pedido-enviar">Enviar pedido</button>
+      <p class="pedido__nota">Ainda não é a confirmação: a <span class="js-nome">Natália</span> confere a agenda e responde pelo seu WhatsApp com o valor final. Seus dados são usados só pra isso.</p>
+    </form>
+    <div class="pedido__ok" id="pedido-ok" hidden>
+      <span class="pedido__icone" aria-hidden="true">🎉</span>
+      <h2>Pedido enviado!</h2>
+      <p>Número do pedido: <strong id="pedido-numero"></strong></p>
+      <p>A <span class="js-nome">Natália</span> vai conferir a agenda e te responder no WhatsApp <strong id="pedido-wpp"></strong>.</p>
+      <button type="button" class="btn btn--primario btn--bloco" id="pedido-fechar-ok">Fechar</button>
+    </div>
+  </dialog>
 
   <dialog class="lightbox" id="lightbox">
     <button class="lightbox__fechar" aria-label="Fechar">×</button>

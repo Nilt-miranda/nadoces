@@ -34,7 +34,7 @@ Dica: fotos em pé (4:5) de no máximo ~1200px ficam melhores e carregam mais r�
 Arraste a pasta inteira em https://app.netlify.com/drop, ou suba num
 repositório do GitHub e ative o GitHub Pages.
 
-## Painel da Natália (cardápio editável)
+## Painel da Natália (pedidos e cardápio)
 
 O painel fica em `45ggmybgvmjq/` (de propósito, sem link no site e sem `/admin`):
 https://nilt-miranda.github.io/nadoces/45ggmybgvmjq/
@@ -42,6 +42,25 @@ https://nilt-miranda.github.io/nadoces/45ggmybgvmjq/
 Quem protege de verdade é o login e as regras do banco (`firestore.rules`): qualquer
 pessoa lê o cardápio, mas só a conta da Natália consegue salvar. Enquanto
 `firebase-config.js` estiver com `null`, o painel abre em modo demonstração e não salva nada.
+
+### Pedidos pelo site
+
+Com o Firebase configurado, o botão da calculadora vira **Fazer pedido**: o cliente põe
+nome, WhatsApp, data da festa e o tema, e o pedido cai na aba **Pedidos** do painel na hora
+(o número de pedidos novos aparece na aba e no título da página).
+
+- **Aceitar**: ela confere o valor final e a mensagem, confirma e clica em
+  **Enviar no WhatsApp**, que abre a conversa com o cliente e a mensagem pronta.
+- **Recusar**: escolhe o motivo (agenda cheia, prazo curto ou outro) e manda a mensagem do
+  mesmo jeito.
+- **Voltar pra novos** desfaz a resposta; **Apagar** remove o pedido (por exemplo, spam).
+
+O banco só aceita pedidos novos e bem formados (campos certos, data, WhatsApp, tamanhos
+limitados); só a conta dela lê, responde e apaga. Sem Firebase, o site continua com o
+botão de orçamento no WhatsApp, como antes.
+
+Ainda **não** existe aviso por e-mail ou celular quando chega pedido novo: por enquanto ela
+deixa o painel aberto ou olha de vez em quando. (Dá pra adicionar depois.)
 
 ### Configurar o Firebase (uma vez só)
 
@@ -74,9 +93,10 @@ cd testes && npm install
 
 - **`npm test`**: testa as regras de segurança (`firestore.rules`): visitante lê o
   cardápio mas não altera nem apaga, outra conta não altera, a Natália salva, e ninguém
-  mexe fora do cardápio.
+  mexe fora do cardápio. Nos pedidos: visitante envia pedido válido mas não lê nem altera,
+  pedidos malformados são recusados, outra conta não vê, e a Natália vê, responde e apaga.
 - **`npm run emulador`**: liga o emulador com duas contas de teste (e-mail e senha no
-  começo de `testes/semear.mjs`). Com o site servido em outro terminal
+  começo de `testes/semear.mjs`) e três pedidos de exemplo. Com o site servido em outro terminal
   (`python -m http.server 8765` na pasta do site), abra:
   - painel em modo teste: http://localhost:8765/45ggmybgvmjq/?emulador
   - site em modo teste: http://localhost:8765/?emulador
