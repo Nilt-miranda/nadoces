@@ -1,6 +1,12 @@
+import { aplicarCardapioRemoto } from './cardapio.js';
+
+// cardápio salvo pelo painel (Firebase); se não der, segue com dados.js
+await aplicarCardapioRemoto();
+
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); // textos do cardápio vêm do painel
 const linkWpp = (msg) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
 
 // ---------- textos vindos da configuração ----------
@@ -103,8 +109,8 @@ const descSabor = (s) => `Massa de ${minuscula(s.massa)}, recheio de ${minuscula
 SABORES.forEach((s) => {
   const card = document.createElement('article');
   card.className = 'sabor';
-  card.innerHTML = `<span class="sabor__icone" aria-hidden="true">${s.icone}</span><h3>${s.nome}</h3>
-    <dl><div><dt>Massa</dt><dd>${s.massa}</dd></div><div><dt>Recheio</dt><dd>${s.recheio}</dd></div><div><dt>Cobertura</dt><dd>${s.cobertura}</dd></div></dl>
+  card.innerHTML = `<span class="sabor__icone" aria-hidden="true">${esc(s.icone)}</span><h3>${esc(s.nome)}</h3>
+    <dl><div><dt>Massa</dt><dd>${esc(s.massa)}</dd></div><div><dt>Recheio</dt><dd>${esc(s.recheio)}</dd></div><div><dt>Cobertura</dt><dd>${esc(s.cobertura)}</dd></div></dl>
     <p class="sabor__preco">${brl(s.precoKg)}<small>/kg</small></p>`;
   $('#lista-sabores').append(card);
 });
@@ -138,11 +144,11 @@ inData.min = dataISO(primeiraData);
 const qtdDocinhos = DOCINHOS.map((d, i) => {
   const linha = document.createElement('div');
   linha.className = 'docinho';
-  linha.innerHTML = `<label class="docinho__nome" for="docinho-${i}">${d.nome}<small>${[d.desc, precoDocinho(d)].filter(Boolean).join(' · ')}</small></label>
+  linha.innerHTML = `<label class="docinho__nome" for="docinho-${i}">${esc(d.nome)}<small>${esc([d.desc, precoDocinho(d)].filter(Boolean).join(' · '))}</small></label>
     <div class="qtd">
-      <button type="button" aria-label="Menos ${d.nome}">−</button>
+      <button type="button" aria-label="Menos ${esc(d.nome)}">−</button>
       <input type="number" id="docinho-${i}" min="0" step="${CONFIG.docinhosPasso}" value="0" inputmode="numeric">
-      <button type="button" aria-label="Mais ${d.nome}">+</button>
+      <button type="button" aria-label="Mais ${esc(d.nome)}">+</button>
     </div>`;
   const input = $('input', linha);
   const [menos, mais] = $$('button', linha);

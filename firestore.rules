@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// Regras do Firestore da NaDoces. Copie este arquivo inteiro para
+// Firebase → Firestore Database → Regras, troque o UID e clique em Publicar.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cardápio: o site lê; só a conta da Natália salva.
+    match /site/cardapio {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.uid in ['COLE_AQUI_O_UID_DA_NATALIA'];
+    }
+
+    // Qualquer outra coisa fica fechada.
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}

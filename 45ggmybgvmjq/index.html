@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel · NaDoces</title>
+  <link rel="icon" href="../assets/logo.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="painel.css">
+</head>
+<body class="painel">
+
+  <header class="topo">
+    <div class="container topo__inner">
+      <a href="../" class="topo__marca">
+        <img src="../assets/logo.webp" alt="" width="44" height="44">
+        <span>Painel</span>
+      </a>
+      <div class="painel__conta" id="conta" hidden>
+        <span id="conta-email"></span>
+        <button type="button" class="btn btn--contorno btn--sm" id="sair">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container painel__main">
+    <p class="painel__aviso" id="aviso-demo" hidden>
+      <strong>Modo demonstração:</strong> o Firebase ainda não foi configurado
+      (veja <code>firebase-config.js</code>). Dá pra mexer à vontade, mas nada é salvo.
+    </p>
+
+    <!-- LOGIN -->
+    <section class="cartao login" id="tela-login" hidden>
+      <h1>Entrar no painel</h1>
+      <form id="form-login">
+        <label>E-mail <input type="email" id="login-email" autocomplete="username" required></label>
+        <label>Senha <input type="password" id="login-senha" autocomplete="current-password" required></label>
+        <p class="painel__erro" id="login-erro" role="alert" hidden></p>
+        <button type="submit" class="btn btn--primario btn--bloco">Entrar</button>
+        <button type="button" class="painel__link" id="esqueci">Esqueci minha senha</button>
+      </form>
+    </section>
+
+    <p class="painel__carregando" id="tela-carregando">Carregando…</p>
+
+    <!-- EDITOR -->
+    <div id="tela-editor" hidden>
+      <p class="painel__aviso" id="aviso-novo" hidden>
+        O cardápio ainda não foi salvo no painel. Os valores abaixo são os que estão no site hoje:
+        revise e clique em <strong>Salvar alterações</strong> pra começar a usar.
+      </p>
+
+      <section class="cartao">
+        <div class="cartao__cabeca">
+          <h2>Sabores de bolo</h2>
+          <p>Preço por quilo. Desmarque "Mostrar no site" pra esconder um sabor sem apagar.</p>
+        </div>
+        <div id="lista-sabores"></div>
+        <button type="button" class="btn btn--contorno btn--sm" id="add-sabor">+ Adicionar sabor</button>
+      </section>
+
+      <section class="cartao">
+        <div class="cartao__cabeca">
+          <h2>Docinhos</h2>
+          <p>Preço do cento. Deixe o preço em branco pra aparecer como "consultar valor".</p>
+        </div>
+        <div id="lista-docinhos"></div>
+        <button type="button" class="btn btn--contorno btn--sm" id="add-docinho">+ Adicionar docinho</button>
+      </section>
+
+      <section class="cartao">
+        <div class="cartao__cabeca">
+          <h2>Regras da calculadora</h2>
+        </div>
+        <div class="regras">
+          <label>Dias de antecedência <input type="number" min="0" max="90" step="1" data-config="diasAntecedencia"></label>
+          <label>Gramas de bolo por pessoa <input type="number" min="50" max="300" step="10" data-config="gramasPorPessoa"></label>
+          <label>Docinhos de quanto em quanto <input type="number" min="1" max="100" step="1" data-config="docinhosPasso"></label>
+        </div>
+      </section>
+
+      <div class="barra-salvar">
+        <p id="status" aria-live="polite"></p>
+        <button type="button" class="btn btn--primario" id="salvar">Salvar alterações</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="../dados.js"></script>
+  <script src="../firebase-config.js"></script>
+  <script type="module" src="painel.js"></script>
+</body>
+</html>

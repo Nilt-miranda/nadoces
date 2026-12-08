@@ -1,0 +1,71 @@
+/* Painel da confeiteira — usa as cores e fontes de ../style.css */
+.painel { background: var(--rosa); }
+.painel .topo__inner { justify-content: space-between; }
+.painel__conta { display: flex; align-items: center; gap: .8rem; font-size: .9rem; color: var(--texto-suave); min-width: 0; }
+.painel__conta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.painel__main { max-width: 760px; padding: 2rem 0 7rem; display: grid; gap: 1.5rem; }
+.painel__aviso {
+  margin: 0; padding: 1rem 1.2rem; border-radius: 14px;
+  background: #fff4d6; color: #5c4400; border: 1px solid #f0d88a; font-size: .95rem;
+}
+.painel__carregando { text-align: center; color: var(--texto-suave); }
+.painel__erro { margin: 0; color: var(--cereja); font-weight: 700; font-size: .92rem; }
+.painel__link { background: none; border: 0; padding: .4rem; font: inherit; font-size: .9rem; color: var(--roxo-escuro); text-decoration: underline; cursor: pointer; justify-self: center; }
+
+.cartao { background: var(--branco); border-radius: var(--raio); box-shadow: var(--sombra); padding: clamp(1.2rem, 4vw, 2rem); }
+.cartao h1, .cartao h2 { font-size: 1.5rem; margin-bottom: .3rem; }
+.cartao__cabeca { margin-bottom: 1.2rem; }
+.cartao__cabeca p { margin: 0; color: var(--texto-suave); font-size: .92rem; }
+
+/* campos */
+.painel label { display: grid; gap: .35rem; font-weight: 700; font-size: .88rem; color: var(--texto); }
+.painel input[type="text"], .painel input:not([type]), .painel input[type="email"],
+.painel input[type="password"], .painel input[type="number"] {
+  width: 100%; min-width: 0;
+  font: inherit; font-weight: 600; padding: .65rem .85rem;
+  border-radius: 12px; border: 1.5px solid var(--rosa-medio);
+  background: var(--creme); color: var(--texto);
+}
+.painel input:focus { outline: none; border-color: var(--roxo); }
+.painel input[aria-invalid="true"] { border-color: var(--cereja); background: #fff0f1; }
+
+.login { max-width: 420px; width: 100%; justify-self: center; }
+.login form { display: grid; gap: 1rem; margin-top: 1rem; }
+
+/* item editável (sabor / docinho) */
+.item-edit { border: 1.5px solid var(--rosa-medio); border-radius: 16px; padding: 1rem; margin-bottom: 1rem; display: grid; gap: .9rem; }
+.item-edit--oculto { opacity: .6; border-style: dashed; }
+.item-edit__topo { display: flex; gap: .5rem; align-items: center; }
+.painel .item-edit__topo .item-edit__icone { width: 3.4rem; flex: none; text-align: center; font-size: 1.2rem; padding-inline: .3rem; }
+.painel .item-edit__topo .item-edit__nome { flex: 1; width: auto; font-family: var(--fonte-titulo); font-size: 1.1rem; font-weight: 700; }
+.item-edit__acoes { display: flex; gap: .25rem; flex: none; }
+.item-edit__acoes button {
+  width: 36px; height: 36px; border-radius: 10px; border: 1.5px solid var(--rosa-medio);
+  background: var(--branco); color: var(--roxo-escuro); font: inherit; font-weight: 800; cursor: pointer;
+}
+.item-edit__acoes button:hover:not(:disabled) { border-color: var(--roxo); }
+.item-edit__acoes button:disabled { opacity: .35; cursor: default; }
+.item-edit__campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .8rem; }
+.painel .item-edit__check { display: flex; align-items: center; gap: .5rem; font-weight: 600; cursor: pointer; }
+.item-edit__check input { width: 20px; height: 20px; accent-color: var(--roxo-escuro); }
+
+.regras { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+
+/* barra fixa de salvar */
+.barra-salvar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap;
+  padding: .9rem 16px; background: var(--branco); border-top: 1px solid var(--rosa-medio);
+  box-shadow: 0 -10px 30px -12px rgba(79, 42, 73, .25);
+}
+.barra-salvar p { margin: 0; font-weight: 700; font-size: .92rem; color: var(--texto-suave); }
+.barra-salvar .status--pendente { color: #9a6a00; }
+.barra-salvar .status--erro { color: var(--cereja); }
+.barra-salvar .status--ok { color: var(--wpp); }
+
+@media (max-width: 520px) {
+  .item-edit__topo { flex-wrap: wrap; }
+  .painel .item-edit__topo .item-edit__nome { flex-basis: calc(100% - 4rem); }
+  .item-edit__acoes { margin-left: auto; }
+  .barra-salvar .btn { flex: 1; }
+}
