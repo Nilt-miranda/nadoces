@@ -1,6 +1,6 @@
-import { aplicarCardapioRemoto, enviarPedido, numeroPedido, firebaseConfigurado } from './cardapio.js';
+import { aplicarCardapioRemoto, enviarPedido, numeroPedido, neonConfigurado } from './cardapio.js?v=1.0.0';
 
-// cardápio salvo pelo painel (Firebase); se não der, segue com dados.js
+// cardápio salvo pelo painel (Neon); se não der, segue com dados.js
 await aplicarCardapioRemoto();
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -140,6 +140,16 @@ const dataISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2
 const primeiraData = new Date();
 primeiraData.setDate(primeiraData.getDate() + CONFIG.diasAntecedencia);
 inData.min = dataISO(primeiraData);
+// a agenda abre até CONFIG.mesesAgenda meses pra frente (a Natália muda no painel);
+// o banco aceita no máximo 2 anos, então o site nunca passa de 720 dias
+const ultimaData = new Date();
+ultimaData.setMonth(ultimaData.getMonth() + Math.min(Math.max(1, CONFIG.mesesAgenda || 3), 23));
+const limiteBanco = new Date();
+limiteBanco.setDate(limiteBanco.getDate() + 720);
+if (ultimaData > limiteBanco) ultimaData.setTime(limiteBanco.getTime());
+inData.max = dataISO(ultimaData);
+const dataLonga = (d) => d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const avisoDataLonge = `A agenda está aberta até ${dataLonga(ultimaData)}. Pra datas mais distantes, chame a ${CONFIG.nomeConfeiteira} no WhatsApp.`;
 
 const qtdDocinhos = DOCINHOS.map((d, i) => {
   const linha = document.createElement('div');
@@ -219,11 +229,12 @@ function calcular() {
   ].filter(Boolean).join(' · ');
 
   const dataCedo = inData.value && inData.value < inData.min;
+  const dataLonge = inData.value && inData.value > inData.max;
   const aviso = $('#data-aviso');
-  aviso.classList.toggle('alerta', !!dataCedo);
+  aviso.classList.toggle('alerta', !!(dataCedo || dataLonge));
   aviso.textContent = dataCedo
     ? `Essa data é muito próxima: as encomendas precisam de pelo menos ${CONFIG.diasAntecedencia} dias de antecedência.`
-    : avisoAgenda;
+    : dataLonge ? avisoDataLonge : avisoAgenda;
 
   ultimo = {
     tipo: selTipo.options[selTipo.selectedIndex].text,
@@ -236,9 +247,9 @@ form.addEventListener('input', calcular);
 calcular();
 
 // ---------- pedido pelo site ----------
-// Com o Firebase configurado, o pedido vai direto pro painel da Natália, que aceita ou recusa.
-// Sem Firebase, continua o botão de orçamento no WhatsApp.
-if (firebaseConfigurado()) {
+// Com o Neon configurado, o pedido vai direto pro painel da Natália, que aceita ou recusa.
+// Sem Neon, continua o botão de orçamento no WhatsApp.
+if (neonConfigurado()) {
   $('#calc-pedido').hidden = false;
   $('#calc-wpp').hidden = true;
   $('#calc-duvida').hidden = false;
@@ -251,8 +262,11 @@ const dlgPedido = $('#pedido');
 const formPedido = $('#form-pedido');
 const botaoEnviar = $('#pedido-enviar');
 
-function erroPedido(texto, linkWhatsapp) {
+// com campo: a mensagem aparece logo embaixo dele; sem campo (erro no envio): perto do botão
+function erroPedido(texto, linkWhatsapp, campo) {
   const el = $('#pedido-erro');
+  if (campo) campo.after(el);
+  else botaoEnviar.before(el);
   el.textContent = texto;
   if (linkWhatsapp) {
     const a = Object.assign(document.createElement('a'), { href: linkWhatsapp, target: '_blank', rel: 'noopener', textContent: 'mande pelo WhatsApp' });
@@ -261,13 +275,64 @@ function erroPedido(texto, linkWhatsapp) {
   el.hidden = !texto;
 }
 
-// aceita (11) 98765-4321, 11987654321, +55 11 98765-4321…; devolve 5511987654321
-function normalizarWpp(texto) {
+// ---------- WhatsApp brasileiro ----------
+// Celular: DDD + 9 dígitos começando com 9 (desde 2016 em todo o Brasil, Sul incluído).
+// Fixo (tem gente com WhatsApp Business no fixo): DDD + 8 dígitos começando com 2 a 5.
+const DDDS = new Set(`11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49
+  51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99`.split(/\s+/));
+const EXEMPLO_WPP = 'por exemplo (11) 98765-4321';
+// só os dígitos do número nacional (DDD + número), sem 0 de operadora nem +55
+function digitosWpp(texto) {
   let d = texto.replace(/\D/g, '').replace(/^0+/, '');
-  if (d.length === 10 || d.length === 11) d = '55' + d;
-  return /^55\d{10,11}$/.test(d) ? d : null;
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  return d;
+}
+// devolve { numero: '5511987654321' } ou { erro: 'mensagem pro cliente' }
+function conferirWpp(texto) {
+  const d = digitosWpp(texto);
+  if (!d) return { erro: `Digite seu WhatsApp com DDD, ${EXEMPLO_WPP}.` };
+  if (d.length <= 9) return { erro: `Faltou o DDD (os 2 números da cidade), ${EXEMPLO_WPP}.` };
+  if (d.length > 11) return { erro: `Esse número tem dígitos a mais. Use DDD + número, ${EXEMPLO_WPP}.` };
+  const ddd = d.slice(0, 2);
+  const resto = d.slice(2);
+  if (!DDDS.has(ddd)) return { erro: `O DDD ${ddd} não existe. Confira os 2 primeiros números.` };
+  if (resto.length === 9 && resto[0] !== '9') return { erro: 'Celular tem 9 dígitos e começa com 9. Confira o número.' };
+  if (resto.length === 8 && /^[6-9]/.test(resto)) {
+    return { erro: `Parece um celular sem o 9 na frente. Coloque o 9: (${ddd}) 9${resto.slice(0, 4)}-${resto.slice(4)}.` };
+  }
+  if (resto.length === 8 && !/^[2-5]/.test(resto)) return { erro: 'Confira o número: está faltando algum dígito.' };
+  return { numero: '55' + d };
 }
 const wppFmt = (d) => `(${d.slice(2, 4)}) ${d.slice(4, -4)}-${d.slice(-4)}`;
+// máscara enquanto digita: (11) 98765-4321 / (11) 3456-7890, sem deixar passar do tamanho
+function mascararWpp(texto) {
+  const d = digitosWpp(texto).slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  const ddd = d.slice(0, 2);
+  const n = d.slice(2);
+  const corte = n.length > 8 ? 5 : 4;
+  return n.length <= corte ? `(${ddd}) ${n}` : `(${ddd}) ${n.slice(0, corte)}-${n.slice(corte)}`;
+}
+formPedido.whatsapp.addEventListener('input', (e) => {
+  const campo = e.target;
+  const antes = campo.value;
+  const depois = mascararWpp(antes);
+  if (depois !== antes) campo.value = depois;
+  campo.removeAttribute('aria-invalid');
+});
+let erroWppMostrado = '';
+formPedido.whatsapp.addEventListener('blur', (e) => {
+  const campo = e.target;
+  if (!campo.value) return;
+  const { erro } = conferirWpp(campo.value);
+  if (erro) {
+    campo.setAttribute('aria-invalid', 'true');
+    erroPedido(erro, null, campo);
+  } else if ($('#pedido-erro').textContent === erroWppMostrado) {
+    erroPedido(''); // só apaga a mensagem se ela era do WhatsApp
+  }
+  erroWppMostrado = erro || '';
+});
 
 $('#calc-pedido').addEventListener('click', () => {
   calcular();
@@ -280,6 +345,7 @@ $('#calc-pedido').addEventListener('click', () => {
   ];
   $('#pedido-resumo').innerHTML = linhas.map((l) => `<p>${l}</p>`).join('');
   formPedido.dataFesta.min = inData.min;
+  formPedido.dataFesta.max = inData.max;
   formPedido.dataFesta.value = inData.value;
   $$('[aria-invalid]', formPedido).forEach((el) => el.removeAttribute('aria-invalid'));
   erroPedido('');
@@ -301,21 +367,24 @@ formPedido.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = formPedido;
   const nome = f.nome.value.trim().replace(/\s+/g, ' ');
-  const whatsapp = normalizarWpp(f.whatsapp.value);
+  const wpp = conferirWpp(f.whatsapp.value);
+  const whatsapp = wpp.numero;
   const dataFesta = f.dataFesta.value;
   const observacoes = f.observacoes.value.trim().slice(0, 1000);
   const problema =
     nome.length < 2 ? [f.nome, 'Digite seu nome.']
-    : !whatsapp ? [f.whatsapp, 'Confira o WhatsApp: DDD + número, por exemplo (11) 98765-4321.']
+    : wpp.erro ? [f.whatsapp, wpp.erro]
     : !dataFesta ? [f.dataFesta, 'Escolha a data da festa.']
+    : !/^\d{4}-\d{2}-\d{2}$/.test(dataFesta) ? [f.dataFesta, 'Confira a data da festa.']
     : dataFesta < f.dataFesta.min ? [f.dataFesta, `Essa data é muito próxima: as encomendas precisam de pelo menos ${CONFIG.diasAntecedencia} dias de antecedência.`]
+    : dataFesta > f.dataFesta.max ? [f.dataFesta, avisoDataLonge]
     : null;
   $$('[aria-invalid]', f).forEach((el) => el.removeAttribute('aria-invalid'));
   erroPedido('');
   if (problema) {
     problema[0].setAttribute('aria-invalid', 'true');
+    erroPedido(problema[1], null, problema[0]);
     problema[0].focus();
-    erroPedido(problema[1]);
     return;
   }
   if (f.site.value) return pedidoEnviado('—', whatsapp); // robô preencheu o campo escondido
@@ -325,20 +394,25 @@ formPedido.addEventListener('submit', async (e) => {
   botaoEnviar.textContent = 'Enviando…';
   try {
     const id = await enviarPedido({
-      nome, whatsapp, dataFesta, observacoes,
+      nome, whatsapp, observacoes,
+      data_festa: dataFesta,
       tipo: p.tipo,
       sabor: p.sabor.nome,
-      precoKg: p.sabor.precoKg,
+      preco_kg: p.sabor.precoKg,
       kg: p.kg,
       pessoas: p.pessoas,
       docinhos: p.docinhos.map((d) => ({ nome: d.nome, qtd: d.qtd, precoCento: d.precoCento ?? null })),
-      valorEstimado: Math.round(p.valor * 100) / 100,
-      aConsultar: p.aConsultar,
+      valor_estimado: Math.round(p.valor * 100) / 100,
+      a_consultar: p.aConsultar,
     });
     pedidoEnviado(numeroPedido(id), whatsapp);
   } catch (erro) {
     console.error('Pedido não enviado', erro);
-    erroPedido('Não deu pra enviar o pedido agora.', linkWpp(mensagemWpp(p, { nome, data: dataFesta, observacoes })));
+    erroPedido(/muitos pedidos/.test(erro.message)
+      ? 'Recebemos muitos pedidos deste número agora há pouco.'
+      : [400, 401, 403].includes(erro.status)
+        ? 'O pedido não passou na conferência: confira nome, WhatsApp e data.'
+        : 'Não deu pra enviar o pedido agora.', linkWpp(mensagemWpp(p, { nome, data: dataFesta, observacoes })));
   } finally {
     botaoEnviar.disabled = false;
     botaoEnviar.textContent = 'Enviar pedido';

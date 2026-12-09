@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Mulish:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css">
-  <link rel="stylesheet" href="painel.css">
+  <link rel="stylesheet" href="../style.css?v=1.0.0">
+  <link rel="stylesheet" href="painel.css?v=1.0.0">
 </head>
 <body class="painel">
 
@@ -28,24 +28,35 @@
   </header>
 
   <main class="container painel__main">
-    <p class="painel__aviso" id="aviso-emulador" hidden>
-      <strong>Modo teste:</strong> usando o emulador do Firebase neste computador
-      (pasta <code>testes/</code>). Nada aqui vai pro site de verdade.
+    <p class="painel__aviso" id="aviso-teste" hidden>
+      <strong>Modo teste:</strong> usando a branch de teste do Neon.
+      Nada aqui vai pro site de verdade.
     </p>
     <p class="painel__aviso" id="aviso-demo" hidden>
-      <strong>Modo demonstração:</strong> o Firebase ainda não foi configurado
-      (veja <code>firebase-config.js</code>). Dá pra mexer à vontade, mas nada é salvo.
+      <strong>Modo demonstração:</strong> o Neon ainda não foi configurado
+      (veja <code>neon-config.js</code>). Dá pra mexer à vontade, mas nada é salvo.
     </p>
 
     <!-- LOGIN -->
     <section class="cartao login" id="tela-login" hidden>
       <h1>Entrar no painel</h1>
-      <form id="form-login">
+      <form id="form-login" novalidate>
         <label>E-mail <input type="email" id="login-email" autocomplete="username" required></label>
         <label>Senha <input type="password" id="login-senha" autocomplete="current-password" required></label>
         <p class="painel__erro" id="login-erro" role="alert" hidden></p>
         <button type="submit" class="btn btn--primario btn--bloco">Entrar</button>
         <button type="button" class="painel__link" id="esqueci">Esqueci minha senha</button>
+      </form>
+    </section>
+
+    <!-- NOVA SENHA (link do e-mail "esqueci minha senha") -->
+    <section class="cartao login" id="tela-nova-senha" hidden>
+      <h1>Criar senha nova</h1>
+      <form id="form-nova-senha" novalidate>
+        <label>Senha nova <input type="password" id="nova-senha" autocomplete="new-password" minlength="8" required></label>
+        <label>Repita a senha <input type="password" id="nova-senha-2" autocomplete="new-password" minlength="8" required></label>
+        <p class="painel__erro" id="nova-senha-erro" role="alert" hidden></p>
+        <button type="submit" class="btn btn--primario btn--bloco">Salvar senha</button>
       </form>
     </section>
 
@@ -102,6 +113,7 @@
         </div>
         <div class="regras">
           <label>Dias de antecedência <input type="number" min="0" max="90" step="1" data-config="diasAntecedencia"></label>
+          <label>Agenda aberta até (meses) <input type="number" min="1" max="23" step="1" data-config="mesesAgenda"></label>
           <label>Gramas de bolo por pessoa <input type="number" min="50" max="300" step="10" data-config="gramasPorPessoa"></label>
           <label>Docinhos de quanto em quanto <input type="number" min="1" max="100" step="1" data-config="docinhosPasso"></label>
         </div>
@@ -113,6 +125,8 @@
       </div>
     </div>
     </div>
+
+    <p class="painel__versao">NaDoces · painel versão 1.0.0</p>
   </main>
 
   <!-- aceitar / recusar pedido -->
@@ -142,12 +156,11 @@
       <h2 id="resposta-ok-titulo"></h2>
       <p>Agora é só mandar a mensagem pro cliente:</p>
       <a class="btn btn--wpp btn--bloco" id="resposta-wpp" target="_blank" rel="noopener">Enviar no WhatsApp</a>
-      <button type="button" class="painel__link" id="resposta-fechar">Fechar</button>
     </div>
   </dialog>
 
-  <script src="../dados.js"></script>
-  <script src="../firebase-config.js"></script>
-  <script type="module" src="painel.js"></script>
+  <script src="../dados.js?v=1.0.0"></script>
+  <script src="../neon-config.js?v=1.0.0"></script>
+  <script type="module" src="painel.js?v=1.0.0"></script>
 </body>
 </html>

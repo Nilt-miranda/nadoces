@@ -13,6 +13,7 @@ const CONFIG = {
   gramasPorPessoa: 100,           // usado na calculadora por nº de pessoas
   docinhosPasso: 10,              // os botões − / + dos docinhos andam de quanto em quanto
   diasAntecedencia: 5,            // encomendas com pelo menos X dias de antecedência
+  mesesAgenda: 3,                 // o calendário do pedido vai até X meses pra frente
 };
 
 // Tipos de bolo (aparecem nos cards, nos filtros da galeria e na calculadora)

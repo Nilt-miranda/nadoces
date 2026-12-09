@@ -10,6 +10,25 @@
 }
 .painel__carregando { text-align: center; color: var(--texto-suave); }
 .painel__erro { margin: 0; color: var(--cereja); font-weight: 700; font-size: .92rem; }
+/* mensagens das telas de login: caixinha suave com ícone, no lugar do balão do navegador */
+.login .painel__erro {
+  display: flex; align-items: flex-start; gap: .55rem;
+  padding: .7rem .9rem; border-radius: 12px; line-height: 1.35;
+  background: #fff0f1; border: 1px solid #f5c2c7; color: var(--cereja);
+  animation: aparecer .18s ease-out;
+}
+.login .painel__erro[hidden] { display: none; }
+.login .painel__erro::before {
+  content: "!"; flex: none; display: grid; place-items: center;
+  width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  background: var(--cereja); color: #fff; font-size: .78rem; font-weight: 800;
+}
+.login .painel__erro[data-tipo="info"] { background: var(--creme); border-color: var(--rosa-medio); color: var(--texto-suave); }
+.login .painel__erro[data-tipo="info"]::before { content: "…"; background: var(--roxo); }
+.login .painel__erro[data-tipo="ok"] { background: #eefaf2; border-color: #b6e2c4; color: #1d6b3a; }
+.login .painel__erro[data-tipo="ok"]::before { content: "✓"; background: #2e8b57; }
+@keyframes aparecer { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.painel__versao { margin: 0; text-align: center; font-size: .78rem; color: var(--texto-suave); opacity: .75; }
 .painel__link { background: none; border: 0; padding: .4rem; font: inherit; font-size: .9rem; color: var(--roxo-escuro); text-decoration: underline; cursor: pointer; justify-self: center; }
 
 .cartao { background: var(--branco); border-radius: var(--raio); box-shadow: var(--sombra); padding: clamp(1.2rem, 4vw, 2rem); }

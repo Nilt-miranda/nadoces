@@ -1,4 +1,4 @@
-import { SDK, CAMINHO_CARDAPIO, CAMPOS_CONFIG, firebaseConfigurado, configFirebase, usandoEmulador, EMULADOR, cardapioLocal, numeroPedido } from '../cardapio.js';
+import { NEON_JS, CAMPOS_CONFIG, neonConfigurado, configNeon, usandoTeste, cardapioLocal, numeroPedido } from '../cardapio.js?v=1.0.0';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -6,7 +6,7 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-const telas = { login: $('#tela-login'), carregando: $('#tela-carregando'), painel: $('#tela-painel') };
+const telas = { login: $('#tela-login'), novaSenha: $('#tela-nova-senha'), carregando: $('#tela-carregando'), painel: $('#tela-painel') };
 function mostrar(nome) {
   Object.entries(telas).forEach(([n, el]) => (el.hidden = n !== nome));
 }
@@ -22,7 +22,7 @@ $$('[data-aba]').forEach((b) => b.addEventListener('click', () => abrirAba(b.dat
 // ---------- estado do cardápio ----------
 let estado = null;
 let alterado = false;
-let salvarNoFirebase = null; // definido quando o Firebase está configurado e ela entrou
+let salvarNoBanco = null; // definido quando o Neon está configurado e ela entrou
 
 const LISTAS = {
   sabores: {
@@ -227,7 +227,7 @@ $('#salvar').addEventListener('click', async () => {
     }
     return;
   }
-  if (!salvarNoFirebase) {
+  if (!salvarNoBanco) {
     status('Modo demonstração: nada foi salvo.', 'erro');
     return;
   }
@@ -235,16 +235,17 @@ $('#salvar').addEventListener('click', async () => {
   botao.disabled = true;
   status('Salvando…');
   try {
-    await salvarNoFirebase(limpo());
+    await salvarNoBanco(limpo());
     alterado = false;
     $('#aviso-novo').hidden = true;
     const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     status(`Salvo às ${hora}. O site já mostra o cardápio novo.`, 'ok');
   } catch (e) {
     console.error(e);
-    status(e.code === 'permission-denied'
-      ? 'Esta conta não tem permissão pra salvar. Confira o UID nas regras do Firestore.'
-      : 'Não deu pra salvar. Confira a internet e tente de novo.', 'erro');
+    const detalhe = [e?.code, e?.message].filter(Boolean).join(': ');
+    status((e.code === '42501'
+      ? 'Esta conta não tem permissão pra salvar.'
+      : 'Não deu pra salvar. Confira a internet e tente de novo.') + (detalhe ? ` (${detalhe})` : ''), 'erro');
   } finally {
     botao.disabled = false;
   }
@@ -257,7 +258,7 @@ window.addEventListener('beforeunload', (e) => {
 // ---------- pedidos ----------
 let pedidos = [];
 let filtro = 'novo';
-let acoesPedido = null; // definido quando ela entra (Firebase)
+let acoesPedido = null; // definido quando ela entra (Neon)
 
 const STATUS = { novo: 'Novo', aceito: 'Aceito', recusado: 'Recusado' };
 const MOTIVOS = { agenda: 'Agenda cheia nessa data', prazo: 'Prazo muito curto', outro: 'Outro motivo' };
@@ -297,7 +298,7 @@ function receberPedidos(lista) {
   renderPedidos();
 }
 
-const quando = (p) => p.criadoEm?.toDate?.() ?? new Date(0);
+const quando = (p) => p.criadoEm ?? new Date(0);
 const ORDEM = {
   novo: (a, b) => quando(a) - quando(b), // fila: o mais antigo primeiro
   aceito: (a, b) => a.dataFesta.localeCompare(b.dataFesta), // agenda: a festa mais próxima primeiro
@@ -449,7 +450,10 @@ $('#resposta-valor').addEventListener('input', atualizarMensagem);
 $$('input[name="motivo"]').forEach((r) => r.addEventListener('change', atualizarMensagem));
 $('#resposta-msg').addEventListener('input', () => (mensagemMexida = true));
 $('#resposta-cancelar').addEventListener('click', () => dlgResposta.close());
-$('#resposta-fechar').addEventListener('click', () => dlgResposta.close());
+// depois de aceitar/recusar, a única saída é mandar a mensagem no WhatsApp (Esc não fecha)
+dlgResposta.addEventListener('cancel', (e) => {
+  if (!$('#resposta-ok').hidden) e.preventDefault();
+});
 $('#resposta-wpp').addEventListener('click', () => setTimeout(() => dlgResposta.close(), 300));
 
 formResposta.addEventListener('submit', async (e) => {
@@ -482,7 +486,7 @@ formResposta.addEventListener('submit', async (e) => {
     $('#resposta-wpp').focus();
   } catch (err) {
     console.error(err);
-    erroResposta(err.code === 'permission-denied'
+    erroResposta(err.code === '42501'
       ? 'Esta conta não tem permissão pra responder pedidos.'
       : 'Não deu pra salvar. Confira a internet e tente de novo.');
   } finally {
@@ -499,122 +503,264 @@ function abrirEditor(dados, { novo = false } = {}) {
   status(novo ? 'Ainda não salvo no painel' : 'Tudo salvo', novo ? 'pendente' : 'ok');
 }
 
-if (!firebaseConfigurado()) {
+if (!neonConfigurado()) {
   $('#aviso-demo').hidden = false;
   abrirEditor(cardapioLocal());
-  avisoPedidos('Os pedidos feitos no site aparecem aqui depois que o Firebase estiver configurado.');
+  avisoPedidos('Os pedidos feitos no site aparecem aqui depois que o Neon estiver configurado.');
   mostrar('painel');
   abrirAba('cardapio');
 } else {
-  iniciarFirebase();
+  iniciarNeon();
 }
 
-async function iniciarFirebase() {
-  const [{ initializeApp }, auth, fs] = await Promise.all([
-    import(`${SDK}/firebase-app.js`),
-    import(`${SDK}/firebase-auth.js`),
-    import(`${SDK}/firebase-firestore.js`),
-  ]);
-  const app = initializeApp(configFirebase());
-  const autenticacao = auth.getAuth(app);
-  const db = fs.getFirestore(app);
-  if (usandoEmulador) {
-    auth.connectAuthEmulator(autenticacao, EMULADOR.auth, { disableWarnings: true });
-    fs.connectFirestoreEmulator(db, ...EMULADOR.firestore);
-    $('#aviso-emulador').hidden = false;
-    $$('a[href="../"]').forEach((a) => (a.href = '../?emulador'));
-  }
-  const ref = fs.doc(db, ...CAMINHO_CARDAPIO);
+// resposta do Neon: devolve os dados ou lança o erro
+function ok({ data, error }) {
+  if (error) throw error;
+  return data;
+}
 
-  const erroLogin = (texto) => {
+// nada de "Carregando…" pra sempre: se o banco não responder, dá erro dizendo em que etapa parou
+function comTempo(promessa, etapa, ms = 15000) {
+  let relogio;
+  const estouro = new Promise((_, rejeitar) => {
+    relogio = setTimeout(() => rejeitar(Object.assign(new Error(`demorou demais: ${etapa}`), { etapa })), ms);
+  });
+  return Promise.race([promessa, estouro]).finally(() => clearTimeout(relogio));
+}
+
+// linha da tabela pedidos → formato usado na tela
+const dePedido = (r) => ({
+  id: r.id,
+  status: r.status,
+  criadoEm: new Date(r.criado_em),
+  nome: r.nome,
+  whatsapp: r.whatsapp,
+  dataFesta: r.data_festa,
+  observacoes: r.observacoes,
+  tipo: r.tipo,
+  sabor: r.sabor,
+  precoKg: Number(r.preco_kg),
+  kg: Number(r.kg),
+  pessoas: r.pessoas,
+  docinhos: r.docinhos ?? [],
+  valorEstimado: Number(r.valor_estimado),
+  aConsultar: r.a_consultar,
+  valorFinal: r.valor_final == null ? null : Number(r.valor_final),
+  motivo: r.motivo,
+  resposta: r.resposta,
+});
+
+async function iniciarNeon() {
+  const { createClient } = await import(NEON_JS);
+  const neon = configNeon();
+  // cliente no estilo Supabase: login (Better Auth) + Data API com o token de quem entrou
+  const sb = createClient({ auth: { url: neon.auth }, dataApi: { url: neon.dataApi } });
+  if (usandoTeste) {
+    $('#aviso-teste').hidden = false;
+    $$('a[href="../"]').forEach((a) => (a.href = '../?teste'));
+  }
+
+  const erroLogin = (texto, tipo = 'erro') => {
     const el = $('#login-erro');
     el.textContent = texto;
+    el.dataset.tipo = tipo;
     el.hidden = !texto;
   };
-  const MENSAGENS = {
-    'auth/invalid-credential': 'E-mail ou senha incorretos.',
-    'auth/wrong-password': 'E-mail ou senha incorretos.',
-    'auth/user-not-found': 'E-mail ou senha incorretos.',
-    'auth/invalid-email': 'Confira o e-mail.',
-    'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
-    'auth/network-request-failed': 'Sem conexão com a internet.',
+  // campo vazio ou errado: borda vermelha + mensagem no estilo do painel (no lugar do balão do navegador)
+  const marcar = (campo, invalido) => campo.setAttribute('aria-invalid', invalido ? 'true' : 'false');
+  $$('#form-login input, #form-nova-senha input').forEach((campo) =>
+    campo.addEventListener('input', () => marcar(campo, false)));
+  function conferirLogin() {
+    const email = $('#login-email');
+    const senha = $('#login-senha');
+    const valorEmail = email.value.trim();
+    const problema =
+      !valorEmail ? [email, 'Digite seu e-mail.'] :
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valorEmail) ? [email, 'Esse e-mail parece incompleto. Confira, por favor.'] :
+      !senha.value ? [senha, 'Digite sua senha.'] : null;
+    marcar(email, problema?.[0] === email);
+    marcar(senha, problema?.[0] === senha);
+    if (!problema) return true;
+    erroLogin(problema[1]);
+    problema[0].focus();
+    return false;
+  }
+  const mensagemErro = (err, padrao) => {
+    if (err?.status === 429) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+    if (/invalid.*(credentials|email or password)/i.test(err?.message) || err?.code === 'invalid_credentials') return 'E-mail ou senha incorretos.';
+    if (/fetch|network/i.test(err?.message)) return 'Sem conexão com a internet.';
+    return padrao;
   };
 
   $('#form-login').addEventListener('submit', async (e) => {
     e.preventDefault();
-    erroLogin('');
+    if (!conferirLogin()) return;
+    const botao = e.submitter || $('#form-login [type="submit"]');
+    botao.disabled = true;
+    erroLogin('Entrando…', 'info');
     try {
-      await auth.signInWithEmailAndPassword(autenticacao, $('#login-email').value.trim(), $('#login-senha').value);
+      const { data, error } = await comTempo(
+        sb.auth.signInWithPassword({ email: $('#login-email').value.trim(), password: $('#login-senha').value }),
+        'entrar na conta',
+      );
+      if (error) {
+        erroLogin(mensagemErro(error, 'Não deu pra entrar. Tente de novo.'));
+      } else {
+        erroLogin('');
+        // o Neon só avisa o login pra OUTRAS abas: nesta, quem abre o painel é o próprio botão
+        entrar(data.user);
+      }
     } catch (err) {
-      erroLogin(MENSAGENS[err.code] ?? 'Não deu pra entrar. Tente de novo.');
+      console.error(err);
+      erroLogin(`Não deu pra entrar: ${err?.message || err}`);
+    } finally {
+      botao.disabled = false;
     }
   });
 
   $('#esqueci').addEventListener('click', async () => {
     const email = $('#login-email').value.trim();
     if (!email) {
+      marcar($('#login-email'), true);
       erroLogin('Digite seu e-mail acima e clique de novo em "Esqueci minha senha".');
       $('#login-email').focus();
       return;
     }
-    try {
-      await auth.sendPasswordResetEmail(autenticacao, email);
-      erroLogin('Se esse e-mail tiver acesso, chega nele um link pra criar uma senha nova.');
-    } catch (err) {
-      erroLogin(MENSAGENS[err.code] ?? 'Não deu pra enviar o e-mail agora.');
-    }
+    erroLogin('Enviando o e-mail…', 'info');
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + (usandoTeste ? '?teste' : '') });
+    if (error) erroLogin(mensagemErro(error, 'Não deu pra enviar o e-mail agora.'));
+    else erroLogin('Se esse e-mail tiver acesso, chega nele um link pra criar uma senha nova. Olhe também o spam.', 'ok');
   });
 
-  $('#sair').addEventListener('click', () => {
-    if (alterado && !confirm('Tem alterações não salvas. Sair mesmo assim?')) return;
-    alterado = false;
-    auth.signOut(autenticacao);
-  });
-
-  // pedidos: lista ao vivo + ações (aceitar, recusar, voltar, apagar)
-  let pararPedidos = null;
-  function ouvirPedidos(email) {
-    avisoPedidos('Carregando pedidos…');
-    const q = fs.query(fs.collection(db, 'pedidos'), fs.orderBy('criadoEm', 'desc'), fs.limit(300));
-    pararPedidos = fs.onSnapshot(q, (snap) => {
-      receberPedidos(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })));
-    }, (err) => {
-      console.error(err);
-      receberPedidos([]);
-      avisoPedidos(err.code === 'permission-denied'
-        ? 'Esta conta não tem acesso aos pedidos. Confira o UID nas regras do Firestore.'
-        : 'Não deu pra carregar os pedidos. Confira a internet e recarregue a página.');
-    });
-    const limparResposta = { valorFinal: fs.deleteField(), motivo: fs.deleteField(), resposta: fs.deleteField(), respondidoEm: fs.deleteField(), respondidoPor: fs.deleteField() };
-    acoesPedido = {
-      responder: (id, dados) => fs.updateDoc(fs.doc(db, 'pedidos', id), {
-        ...limparResposta, ...dados, respondidoEm: fs.serverTimestamp(), respondidoPor: email,
-      }),
-      voltarParaNovos: (id) => fs.updateDoc(fs.doc(db, 'pedidos', id), { ...limparResposta, status: 'novo' }),
-      apagar: (id) => fs.deleteDoc(fs.doc(db, 'pedidos', id)),
-    };
-  }
-
-  auth.onAuthStateChanged(autenticacao, async (usuario) => {
-    $('#conta').hidden = !usuario;
-    pararPedidos?.();
-    pararPedidos = null;
-    acoesPedido = null;
-    if (!usuario) {
-      receberPedidos([]);
-      salvarNoFirebase = null;
-      $('#login-senha').value = '';
-      mostrar('login');
+  // link do e-mail de senha nova: volta pro painel com ?token=... e ela escolhe a senha
+  const busca = new URLSearchParams(location.search);
+  const tokenSenha = busca.get('token');
+  if (busca.get('error')) erroLogin('O link de senha nova expirou ou já foi usado. Peça outro em "Esqueci minha senha".');
+  $('#form-nova-senha').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const erro = $('#nova-senha-erro');
+    const senha = $('#nova-senha').value;
+    erro.hidden = true;
+    const curta = senha.length < 8;
+    const diferente = !curta && senha !== $('#nova-senha-2').value;
+    marcar($('#nova-senha'), curta);
+    marcar($('#nova-senha-2'), diferente);
+    if (curta || diferente) {
+      erro.textContent = curta ? 'Use pelo menos 8 caracteres.' : 'As duas senhas não estão iguais.';
+      erro.hidden = false;
+      (curta ? $('#nova-senha') : $('#nova-senha-2')).focus();
       return;
     }
+    try {
+      const resposta = await fetch(`${neon.auth.replace(/\/$/, '')}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: senha, token: tokenSenha }),
+      });
+      if (!resposta.ok) throw new Error(`erro ${resposta.status}`);
+    } catch (err) {
+      console.error(err);
+      erro.textContent = 'Não deu pra salvar a senha. O link pode ter expirado: peça outro.';
+      erro.hidden = false;
+      return;
+    }
+    $('#form-nova-senha').reset();
+    history.replaceState(null, '', location.pathname + (usandoTeste ? '?teste' : ''));
+    mostrar('login');
+    erroLogin('Senha nova salva. Agora é só entrar.', 'ok');
+    $('#login-email').focus();
+  });
+
+  $('#sair').addEventListener('click', async () => {
+    if (alterado && !confirm('Tem alterações não salvas. Sair mesmo assim?')) return;
+    alterado = false;
+    const botao = $('#sair');
+    botao.disabled = true;
+    try {
+      const { error } = await comTempo(sb.auth.signOut(), 'sair da conta', 10000);
+      if (error) throw error;
+    } catch (err) {
+      console.error(err);
+    } finally {
+      botao.disabled = false;
+      sair(); // não espera o aviso de saída do Neon, que nem sempre chega
+    }
+  });
+
+  // pedidos: lista que se atualiza sozinha + ações (aceitar, recusar, voltar, apagar)
+  let relogio = null;
+  let espera = null;
+  async function carregarPedidos() {
+    try {
+      const linhas = ok(await sb.from('pedidos').select('*').order('criado_em', { ascending: false }).limit(300));
+      receberPedidos(linhas.map(dePedido));
+    } catch (err) {
+      console.error(err);
+      avisoPedidos('Não deu pra carregar os pedidos. Confira a internet e recarregue a página.');
+    }
+  }
+  const recarregar = () => {
+    clearTimeout(espera);
+    espera = setTimeout(carregarPedidos, 250);
+  };
+  const alterarPedido = async (consulta) => {
+    // sem linha de volta = o banco não deixou (ou o pedido já tinha sido apagado)
+    if (!ok(await consulta.select('id')).length) throw Object.assign(new Error('sem permissão'), { code: '42501' });
+    recarregar();
+  };
+  function ouvirPedidos() {
+    avisoPedidos('Carregando pedidos…');
+    carregarPedidos();
+    // confere pedidos novos a cada 30 segundos (e quando ela volta pra aba)
+    relogio = setInterval(carregarPedidos, 30000);
+    acoesPedido = {
+      responder: (id, { status, valorFinal = null, motivo = null, resposta }) =>
+        alterarPedido(sb.from('pedidos').update({ status, valor_final: valorFinal, motivo, resposta }).eq('id', id)),
+      voltarParaNovos: (id) => alterarPedido(sb.from('pedidos').update({ status: 'novo' }).eq('id', id)),
+      apagar: (id) => alterarPedido(sb.from('pedidos').delete().eq('id', id)),
+    };
+  }
+  function pararPedidos() {
+    clearInterval(relogio);
+    acoesPedido = null;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && acoesPedido) carregarPedidos();
+  });
+
+  let usuarioAtual = null;
+  function sair() {
+    usuarioAtual = null;
+    pararPedidos();
+    receberPedidos([]);
+    salvarNoBanco = null;
+    $('#conta').hidden = true;
+    $('#login-senha').value = '';
+    mostrar('login');
+  }
+
+  async function entrar(usuario) {
+    if (usuarioAtual === usuario.id) return;
+    usuarioAtual = usuario.id;
+    $('#conta').hidden = false;
     $('#conta-email').textContent = usuario.email;
     mostrar('carregando');
-    ouvirPedidos(usuario.email);
-    salvarNoFirebase = (dados) => fs.setDoc(ref, { ...dados, atualizadoEm: fs.serverTimestamp(), atualizadoPor: usuario.email });
+    let etapa = 'conferir acesso';
     try {
-      const snap = await fs.getDoc(ref);
-      if (snap.exists()) {
-        const { config = {}, sabores = [], docinhos = [] } = snap.data();
+      if (!ok(await comTempo(sb.rpc('eh_admin'), etapa))) {
+        console.warn('eh_admin = false: conta fora da tabela admins');
+        sair(); // não depende do Neon responder à saída
+        erroLogin('Esta conta não tem acesso ao painel.');
+        sb.auth.signOut().catch(console.error);
+        return;
+      }
+      ouvirPedidos();
+      salvarNoBanco = async (dados) => ok(await sb.from('cardapio').upsert({ id: 1, ...dados }));
+      etapa = 'ler o cardápio';
+      const linha = ok(await comTempo(sb.from('cardapio').select('config, sabores, docinhos').eq('id', 1).maybeSingle(), etapa));
+      etapa = 'montar a tela';
+      if (linha) {
+        const { config = {}, sabores = [], docinhos = [] } = linha;
         abrirEditor({ config: { ...cardapioLocal().config, ...config }, sabores, docinhos });
       } else {
         abrirEditor(cardapioLocal(), { novo: true });
@@ -622,8 +768,20 @@ async function iniciarFirebase() {
       mostrar('painel');
       abrirAba('pedidos');
     } catch (err) {
-      console.error(err);
-      telas.carregando.textContent = 'Não deu pra carregar o cardápio. Confira a internet e recarregue a página.';
+      console.error(etapa, err);
+      usuarioAtual = null;
+      const detalhe = [err?.code, err?.status, err?.message].filter(Boolean).join(' · ');
+      telas.carregando.textContent = `Não deu pra carregar o painel (etapa: ${etapa}). Recarregue a página. Detalhe: ${detalhe || 'sem detalhe'}`;
     }
+  }
+
+  if (tokenSenha) {
+    mostrar('novaSenha');
+    $('#nova-senha').focus();
+    return;
+  }
+  sb.auth.onAuthStateChange((evento, sessao) => {
+    // fora do callback: não chamar o banco aqui dentro
+    setTimeout(() => (sessao ? entrar(sessao.user) : sair()), 0);
   });
 }
